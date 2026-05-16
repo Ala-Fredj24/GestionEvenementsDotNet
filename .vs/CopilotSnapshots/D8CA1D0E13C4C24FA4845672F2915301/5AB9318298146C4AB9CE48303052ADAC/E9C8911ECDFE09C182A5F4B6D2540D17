@@ -1,0 +1,78 @@
+﻿using GestionDesEvenements.Models;
+using GestionDesEvenements.Models.ViewModels;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using GestionDesEvenements.Data;
+
+namespace GestionDesEvenements.Controllers
+{
+    public class HomeController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+        private readonly UserManager<ApplicationUser> _userManager;
+
+        public HomeController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+        {
+            _context = context;
+            _userManager = userManager;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            var viewModel = new HomeIndexViewModel
+            {
+                IsAuthenticated = User.Identity?.IsAuthenticated == true,
+                DisplayName = User.Identity?.Name,
+                Email = User.Identity?.Name,
+            };
+
+            if (viewModel.IsAuthenticated)
+            {
+                var currentUser = await _userManager.GetUserAsync(User);
+                viewModel.IsOrganizer = currentUser != null && await _userManager.IsInRoleAsync(currentUser, "Organisateur");
+
+                if (!viewModel.IsOrganizer)
+                {
+                    viewModel.Events = await _context.Events
+                        .Where(e => e.Date >= DateTime.Now && e.PlacesDisponible > 0)
+                        .OrderBy(e => e.Date)
+                        .ToListAsync();
+                }
+                else
+                {
+                    viewModel.Events = await _context.Events
+                        .Where(e => e.UserId == currentUser!.Id)
+                        .OrderByDescending(e => e.Date)
+                        .ToListAsync();
+                }
+            }
+
+            return View(viewModel);
+        }
+
+        public IActionResult Privacy()
+        {
+            return View();
+        }
+
+        public IActionResult Error(int? statusCode = null)
+        {
+            var model = new ErrorViewModel
+            {
+                RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier
+            };
+
+            if (statusCode.HasValue)
+            {
+                ViewData["StatusCode"] = statusCode.Value;
+            }
+
+            return View(model);
+        }
+
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult ErrorLegacy() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+    }
+}

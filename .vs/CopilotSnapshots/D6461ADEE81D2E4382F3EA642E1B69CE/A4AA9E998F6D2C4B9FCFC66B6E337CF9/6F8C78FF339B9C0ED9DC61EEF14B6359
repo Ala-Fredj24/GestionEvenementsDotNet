@@ -1,0 +1,72 @@
+﻿using System.ComponentModel.DataAnnotations;
+using GestionDesEvenements.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace GestionDesEvenements.Areas.Admin.Pages.Users;
+
+[Authorize(Roles = "Admin")]
+public class ResetAllPasswordsModel : PageModel
+{
+    private readonly UserManager<ApplicationUser> _userManager;
+
+    public ResetAllPasswordsModel(UserManager<ApplicationUser> userManager)
+    {
+        _userManager = userManager;
+    }
+
+    [BindProperty]
+    public InputModel Input { get; set; } = new();
+
+    public class InputModel
+    {
+        [Required]
+        [StringLength(100, MinimumLength = 6)]
+        [Display(Name = "Nouveau mot de passe")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Veuillez confirmer l'opération.")]
+        [Display(Name = "Je confirme la réinitialisation pour tous les utilisateurs (hors admin)")]
+        public bool ConfirmReset { get; set; }
+    }
+
+    public async Task<IActionResult> OnPostAsync()
+    {
+        if (!ModelState.IsValid)
+        {
+            return Page();
+        }
+
+        var users = _userManager.Users.ToList();
+        var resetCount = 0;
+
+        foreach (var user in users)
+        {
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+            {
+                continue;
+            }
+
+            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var result = await _userManager.ResetPasswordAsync(user, token, Input.NewPassword);
+            if (result.Succeeded)
+            {
+                resetCount++;
+            }
+            else
+            {
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+
+                return Page();
+            }
+        }
+
+        TempData["StatusMessage"] = $"{resetCount} utilisateur(s) mis à jour(s).";
+        return RedirectToPage();
+    }
+}

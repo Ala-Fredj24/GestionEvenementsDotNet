@@ -1,0 +1,51 @@
+﻿@page
+@model GestionDesEvenements.Areas.Admin.Pages.Dashboard.IndexModel
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="page-title mb-1">Administration</h1>
+        <p class="page-subtitle mb-0">Vue d'ensemble des utilisateurs et des rôles.</p>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="section-card text-center">
+            <div class="text-muted small text-uppercase">Utilisateurs</div>
+            <div class="display-6 fw-semibold">@Model.UsersCount</div>
+            <div class="mt-3">
+                <a class="btn btn-primary" asp-area="Admin" asp-page="/Users/Index">Voir les utilisateurs</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="section-card text-center">
+            <div class="text-muted small text-uppercase">Rôles</div>
+            <div class="display-6 fw-semibold">@Model.RolesCount</div>
+            <div class="mt-3">
+                <a class="btn btn-outline-primary" asp-area="Admin" asp-page="/Users/Create">Créer un utilisateur</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="section-card text-center">
+            <div class="text-muted small text-uppercase">Actions rapides</div>
+            <div class="mt-3">
+                <a class="btn btn-warning w-100" asp-area="Admin" asp-page="/Users/ResetAllPasswords">Réinitialiser les mots de passe</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="section-card">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+        <div>
+            <h2 class="h5 mb-1">Gestion des utilisateurs</h2>
+            <p class="text-muted mb-0">Ajoutez des utilisateurs et mettez à jour leurs accès.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" asp-area="Admin" asp-page="/Users/Index">Liste des utilisateurs</a>
+            <a class="btn btn-primary" asp-area="Admin" asp-page="/Users/Create">Ajouter un utilisateur</a>
+        </div>
+    </div>
+</div>

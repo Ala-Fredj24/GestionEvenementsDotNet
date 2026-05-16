@@ -1,0 +1,91 @@
+﻿using System.ComponentModel.DataAnnotations;
+using GestionDesEvenements.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace GestionDesEvenements.Areas.Admin.Pages.Users;
+
+[Authorize(Roles = "Admin")]
+public class CreateModel : PageModel
+{
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<IdentityRole> _roleManager;
+
+    public CreateModel(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+    {
+        _userManager = userManager;
+        _roleManager = roleManager;
+    }
+
+    [BindProperty]
+    public InputModel Input { get; set; } = new();
+
+    public List<string> Roles { get; set; } = [];
+
+    public class InputModel
+    {
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(100, MinimumLength = 6)]
+        [Display(Name = "Mot de passe")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required]
+        [Display(Name = "Rôle")]
+        public string Role { get; set; } = "Utilisateur";
+    }
+
+    public void OnGet()
+    {
+        Roles = _roleManager.Roles.Select(r => r.Name!).ToList();
+    }
+
+    public async Task<IActionResult> OnPostAsync()
+    {
+        Roles = _roleManager.Roles.Select(r => r.Name!).ToList();
+
+        if (!ModelState.IsValid)
+            return Page();
+
+        var userName = Input.Email;
+        var user = new ApplicationUser
+        {
+            UserName = userName,
+            Email = Input.Email
+        };
+
+        if (await _userManager.FindByEmailAsync(Input.Email) != null)
+        {
+            ModelState.AddModelError(string.Empty, "Cette adresse e-mail est déjà utilisée.");
+            return Page();
+        }
+
+        if (!string.IsNullOrWhiteSpace(userName) && await _userManager.FindByNameAsync(userName) != null)
+        {
+            ModelState.AddModelError(string.Empty, "Ce nom d'utilisateur est déjà utilisé.");
+            return Page();
+        }
+
+        var createResult = await _userManager.CreateAsync(user, Input.Password);
+
+        if (!createResult.Succeeded)
+        {
+            foreach (var error in createResult.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+
+            return Page();
+        }
+
+        if (!string.IsNullOrWhiteSpace(Input.Role) && await _roleManager.RoleExistsAsync(Input.Role))
+        {
+            await _userManager.AddToRoleAsync(user, Input.Role);
+        }
+
+        return RedirectToPage("./Index");
+    }
+}    

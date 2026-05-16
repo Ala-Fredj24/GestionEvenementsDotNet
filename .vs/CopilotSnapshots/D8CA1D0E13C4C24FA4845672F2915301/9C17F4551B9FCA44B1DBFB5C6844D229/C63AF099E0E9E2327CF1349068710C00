@@ -1,0 +1,211 @@
+﻿using GestionDesEvenements.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace GestionDesEvenements.Data
+{
+    public static class SampleDataSeeder
+    {
+        private const string DefaultPassword = "123test";
+
+        public static async Task SeedAsync(IServiceProvider serviceProvider)
+        {
+            var context = serviceProvider.GetRequiredService<ApplicationDbContext>();
+            var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+            var organizerOne = await EnsureUserAsync(userManager, "organisateur1", "Organisateur");
+            var organizerTwo = await EnsureUserAsync(userManager, "organisateur2", "Organisateur");
+            var userOne = await EnsureUserAsync(userManager, "utilisateur1", "Utilisateur");
+            var userTwo = await EnsureUserAsync(userManager, "utilisateur2", "Utilisateur");
+
+            await EnsureEventsAsync(context, organizerOne, organizerTwo);
+            await EnsureReservationsAsync(context, userOne, userTwo);
+            await EnsureFavoritesAsync(context, userOne, userTwo);
+        }
+
+        private static async Task<ApplicationUser> EnsureUserAsync(UserManager<ApplicationUser> userManager, string email, string role)
+        {
+            var user = await userManager.FindByEmailAsync(email);
+            if (user == null)
+            {
+                user = new ApplicationUser
+                {
+                    UserName = email,
+                    Email = email,
+                    EmailConfirmed = true
+                };
+
+                var result = await userManager.CreateAsync(user, DefaultPassword);
+                if (!result.Succeeded)
+                {
+                    var message = string.Join("; ", result.Errors.Select(e => e.Description));
+                    throw new InvalidOperationException($"Unable to create sample user '{email}': {message}");
+                }
+            }
+            else
+            {
+                if (await userManager.HasPasswordAsync(user))
+                {
+                    var removeResult = await userManager.RemovePasswordAsync(user);
+                    if (!removeResult.Succeeded)
+                    {
+                        var message = string.Join("; ", removeResult.Errors.Select(e => e.Description));
+                        throw new InvalidOperationException($"Unable to clear sample user password '{email}': {message}");
+                    }
+                }
+
+                var addResult = await userManager.AddPasswordAsync(user, DefaultPassword);
+                if (!addResult.Succeeded)
+                {
+                    var message = string.Join("; ", addResult.Errors.Select(e => e.Description));
+                    throw new InvalidOperationException($"Unable to set sample user password '{email}': {message}");
+                }
+            }
+
+            if (!await userManager.IsInRoleAsync(user, role))
+            {
+                await userManager.AddToRoleAsync(user, role);
+            }
+
+            return user;
+        }
+
+        private static async Task EnsureEventsAsync(ApplicationDbContext context, ApplicationUser organizerOne, ApplicationUser organizerTwo)
+        {
+            if (!await context.Events.AnyAsync())
+            {
+                context.Events.AddRange(
+                    new Evenement
+                    {
+                        Titre = "Conférence IA & Innovation",
+                        Categorie = "Conférence",
+                        Description = "Une rencontre autour de l’intelligence artificielle, des outils modernes et des usages concrets.",
+                        Date = DateTime.Now.Date.AddDays(7).AddHours(18),
+                        Localisation = "Centre de congrès - Tunis",
+                        PlacesDisponible = 120,
+                        Prix = 25m,
+                        UserId = organizerOne.Id
+                    },
+                    new Evenement
+                    {
+                        Titre = "Atelier Bootstrap Pro",
+                        Categorie = "Atelier",
+                        Description = "Atelier pratique pour concevoir des interfaces modernes, responsives et propres.",
+                        Date = DateTime.Now.Date.AddDays(10).AddHours(14),
+                        Localisation = "Espace coworking - Sousse",
+                        PlacesDisponible = 45,
+                        Prix = 15m,
+                        UserId = organizerOne.Id
+                    },
+                    new Evenement
+                    {
+                        Titre = "Festival Étudiant",
+                        Categorie = "Festival",
+                        Description = "Un grand rendez-vous étudiant avec musique, animation et stands partenaires.",
+                        Date = DateTime.Now.Date.AddDays(14).AddHours(16),
+                        Localisation = "Campus central - Monastir",
+                        PlacesDisponible = 300,
+                        Prix = 10m,
+                        UserId = organizerTwo.Id
+                    },
+                    new Evenement
+                    {
+                        Titre = "Soirée Networking Tech",
+                        Categorie = "Networking",
+                        Description = "Rencontrez des professionnels, échangez sur vos projets et développez votre réseau.",
+                        Date = DateTime.Now.Date.AddDays(12).AddHours(19),
+                        Localisation = "Hôtel Business - Tunis",
+                        PlacesDisponible = 80,
+                        Prix = 30m,
+                        UserId = organizerTwo.Id
+                    },
+                    new Evenement
+                    {
+                        Titre = "Course Solidaire 5K",
+                        Categorie = "Sport",
+                        Description = "Une course ouverte à tous pour soutenir une cause locale.",
+                        Date = DateTime.Now.Date.AddDays(20).AddHours(8),
+                        Localisation = "Parc municipal - Ariana",
+                        PlacesDisponible = 200,
+                        Prix = 0m,
+                        UserId = organizerOne.Id
+                    },
+                    new Evenement
+                    {
+                        Titre = "Salon Créatif & Design",
+                        Categorie = "Salon",
+                        Description = "Exposition et ateliers autour du design, de la création et de l’innovation visuelle.",
+                        Date = DateTime.Now.Date.AddDays(18).AddHours(10),
+                        Localisation = "Hall des expositions - Sfax",
+                        PlacesDisponible = 150,
+                        Prix = 12m,
+                        UserId = organizerTwo.Id
+                    });
+
+                await context.SaveChangesAsync();
+            }
+        }
+
+        private static async Task EnsureReservationsAsync(ApplicationDbContext context, ApplicationUser userOne, ApplicationUser userTwo)
+        {
+            var events = await context.Events.OrderBy(e => e.Id).ToListAsync();
+            if (events.Count < 4)
+            {
+                return;
+            }
+
+            if (!await context.Reservations.AnyAsync(r => r.UserId == userOne.Id && r.EvenementId == events[0].Id))
+            {
+                context.Reservations.Add(new Reservation
+                {
+                    UserId = userOne.Id,
+                    EvenementId = events[0].Id,
+                    NbPlaces = 2
+                });
+                events[0].PlacesDisponible -= 2;
+            }
+
+            if (!await context.Reservations.AnyAsync(r => r.UserId == userTwo.Id && r.EvenementId == events[2].Id))
+            {
+                context.Reservations.Add(new Reservation
+                {
+                    UserId = userTwo.Id,
+                    EvenementId = events[2].Id,
+                    NbPlaces = 1
+                });
+                events[2].PlacesDisponible -= 1;
+            }
+
+            await context.SaveChangesAsync();
+        }
+
+        private static async Task EnsureFavoritesAsync(ApplicationDbContext context, ApplicationUser userOne, ApplicationUser userTwo)
+        {
+            var events = await context.Events.OrderBy(e => e.Id).ToListAsync();
+            if (events.Count < 6)
+            {
+                return;
+            }
+
+            if (!await context.Favoris.AnyAsync(f => f.UserId == userOne.Id && f.EvenementId == events[3].Id))
+            {
+                context.Favoris.Add(new Favori
+                {
+                    UserId = userOne.Id,
+                    EvenementId = events[3].Id
+                });
+            }
+
+            if (!await context.Favoris.AnyAsync(f => f.UserId == userTwo.Id && f.EvenementId == events[4].Id))
+            {
+                context.Favoris.Add(new Favori
+                {
+                    UserId = userTwo.Id,
+                    EvenementId = events[4].Id
+                });
+            }
+
+            await context.SaveChangesAsync();
+        }
+    }
+}

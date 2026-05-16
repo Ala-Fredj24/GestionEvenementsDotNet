@@ -1,0 +1,27 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Erreur";
+    var statusCode = ViewData["StatusCode"] as int?;
+}
+
+<div class="section-card text-center py-5">
+    <h1 class="display-6 text-danger mb-3">Une erreur est survenue</h1>
+
+    @if (statusCode.HasValue)
+    {
+        <p class="lead mb-2">Code HTTP : <strong>@statusCode.Value</strong></p>
+    }
+    else
+    {
+        <p class="lead mb-2">Le site a rencontré un problème pendant le traitement de votre demande.</p>
+    }
+
+    @if (Model.ShowRequestId)
+    {
+        <p class="text-muted mb-4">
+            ID de requête : <code>@Model.RequestId</code>
+        </p>
+    }
+
+    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Retour à l’accueil</a>
+</div>

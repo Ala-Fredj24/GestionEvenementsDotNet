@@ -1,0 +1,28 @@
+﻿using GestionDesEvenements.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace GestionDesEvenements.Areas.Admin.Pages.Dashboard;
+
+[Authorize(Roles = "Admin")]
+public class IndexModel : PageModel
+{
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<IdentityRole> _roleManager;
+
+    public IndexModel(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+    {
+        _userManager = userManager;
+        _roleManager = roleManager;
+    }
+
+    public int UsersCount { get; set; }
+    public int RolesCount { get; set; }
+
+    public void OnGet()
+    {
+        UsersCount = _userManager.Users.Count();
+        RolesCount = _roleManager.Roles.Count();
+    }
+}

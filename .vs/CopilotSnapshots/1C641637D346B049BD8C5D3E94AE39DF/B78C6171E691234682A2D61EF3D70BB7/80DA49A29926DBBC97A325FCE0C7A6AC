@@ -1,0 +1,72 @@
+﻿@model GestionDesEvenements.Models.ViewModels.RecommandationViewModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+
+@{
+    ViewData["Title"] = "Recommandations";
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="page-title mb-1">Recommandations personnalisées</h1>
+        <p class="page-subtitle mb-0">@Model.Subtitle</p>
+    </div>
+    @if (Model.FavoriteCategories.Any())
+    {
+        <span class="badge bg-primary">@string.Join(", ", Model.FavoriteCategories)</span>
+    }
+</div>
+
+@if (Model.Suggestions.Any())
+{
+    <div class="row g-4">
+        @foreach (var item in Model.Suggestions)
+        {
+            <div class="col-lg-6">
+                <partial name="_EventCard" model="item" view-data='new ViewDataDictionary(ViewData) { { "FavoriteEventIds", Model.FavoriteEventIds }, { "RecommendationTags", Model.RecommendationTags } }' />
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="section-card empty-state">
+        Aucune recommandation disponible pour le moment.
+    </div>
+}
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.btn-favorite-toggle').forEach(function (button) {
+            button.addEventListener('click', async function () {
+                var evenementId = button.getAttribute('data-evenement-id');
+                if (!evenementId) return;
+
+                var response = await fetch('@Url.Action("Toggle", "Favoris")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': '@Antiforgery.GetTokens(HttpContext).RequestToken'
+                    },
+                    body: 'evenementId=' + encodeURIComponent(evenementId)
+                });
+
+                if (response.status === 401) {
+                    window.location.href = '@Url.Page("/Account/Login", new { area = "Identity" })';
+                    return;
+                }
+
+                if (!response.ok) {
+                    return;
+                }
+
+                var payload = await response.json();
+                var isFavorite = payload.isFavorite === true;
+                button.setAttribute('data-is-favorite', isFavorite.toString());
+                var icon = button.querySelector('.favorite-icon');
+                if (icon) {
+                    icon.textContent = isFavorite ? '❤' : '♡';
+                }
+            });
+        });
+    </script>
+}

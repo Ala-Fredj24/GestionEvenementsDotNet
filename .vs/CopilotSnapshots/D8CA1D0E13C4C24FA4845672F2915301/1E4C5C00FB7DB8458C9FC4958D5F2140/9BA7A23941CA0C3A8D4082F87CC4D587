@@ -1,0 +1,102 @@
+﻿using System.ComponentModel.DataAnnotations;
+using GestionDesEvenements.Models;
+using GestionDesEvenements.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace GestionDesEvenements.Areas.Identity.Pages.Account
+{
+    public class RegisterModel : PageModel
+    {
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly ILogger<RegisterModel> _logger;
+
+        public RegisterModel(
+            UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager,
+            ILogger<RegisterModel> logger)
+        {
+            _userManager = userManager;
+            _signInManager = signInManager;
+            _logger = logger;
+        }
+
+        [BindProperty]
+        public InputModel Input { get; set; } = new();
+
+        public IEnumerable<SelectListItem> RoleOptions { get; set; } = Array.Empty<SelectListItem>();
+
+        public class InputModel
+        {
+            [Required]
+            [EmailAddress]
+            [Display(Name = "Adresse e-mail")]
+            public string Email { get; set; } = string.Empty;
+
+            [Required]
+            [StringLength(100, ErrorMessage = "{0} doit contenir au moins {2} caractères.", MinimumLength = 6)]
+            [DataType(DataType.Password)]
+            [Display(Name = "Mot de passe")]
+            public string Password { get; set; } = string.Empty;
+
+            [DataType(DataType.Password)]
+            [Display(Name = "Confirmer le mot de passe")]
+            [Compare(nameof(Password), ErrorMessage = "Les mots de passe ne correspondent pas.")]
+            public string ConfirmPassword { get; set; } = string.Empty;
+
+            [Required]
+            [Display(Name = "Type de compte")]
+            public string SelectedRole { get; set; } = "Utilisateur";
+        }
+
+        public void OnGet()
+        {
+            RoleOptions = new[]
+            {
+                new SelectListItem { Value = "Utilisateur", Text = "Utilisateur" },
+                new SelectListItem { Value = "Organisateur", Text = "Organisateur" }
+            };
+        }
+
+        public async Task<IActionResult> OnPostAsync()
+        {
+            RoleOptions = new[]
+            {
+                new SelectListItem { Value = "Utilisateur", Text = "Utilisateur" },
+                new SelectListItem { Value = "Organisateur", Text = "Organisateur" }
+            };
+
+            if (!ModelState.IsValid)
+            {
+                return Page();
+            }
+
+            var user = new ApplicationUser
+            {
+                UserName = Input.Email,
+                Email = Input.Email
+            };
+
+            var result = await _userManager.CreateAsync(user, Input.Password);
+            if (result.Succeeded)
+            {
+                var role = Input.SelectedRole == "Organisateur" ? "Organisateur" : "Utilisateur";
+                await _userManager.AddToRoleAsync(user, role);
+
+                _logger.LogInformation("Nouvel utilisateur créé avec le rôle {Role}.", role);
+                await _signInManager.SignInAsync(user, isPersistent: false);
+                return RedirectToAction("Index", "Home");
+            }
+
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            return Page();
+        }
+    }
+}

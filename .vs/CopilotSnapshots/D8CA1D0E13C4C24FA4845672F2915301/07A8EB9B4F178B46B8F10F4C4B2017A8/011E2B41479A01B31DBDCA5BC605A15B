@@ -1,0 +1,87 @@
+﻿using GestionDesEvenements.Data;
+using GestionDesEvenements.Models.ViewModels;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+
+namespace GestionDesEvenements.Controllers
+{
+    [Authorize(Roles = "Organisateur")]
+    public class DashboardController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+
+        public DashboardController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var organizerEvents = await _context.Events
+                .Where(e => e.UserId == userId)
+                .OrderByDescending(e => e.Date)
+                .ToListAsync();
+
+            var eventIds = organizerEvents.Select(e => e.Id).ToList();
+            var reservations = await _context.Reservations
+                .Include(r => r.User)
+                .Where(r => eventIds.Contains(r.EvenementId))
+                .ToListAsync();
+
+            var avis = await _context.Avis
+                .Include(a => a.User)
+                .Include(a => a.Evenement)
+                .Where(a => eventIds.Contains(a.EvenementId))
+                .OrderByDescending(a => a.DateCreation)
+                .Take(5)
+                .ToListAsync();
+
+            var eventStats = organizerEvents.Select(e => new DashboardEventStatViewModel
+            {
+                EvenementId = e.Id,
+                Titre = e.Titre,
+                Date = e.Date,
+                ReservationsCount = reservations.Count(r => r.EvenementId == e.Id),
+                PlacesRestantes = e.PlacesDisponible
+            }).ToList();
+
+            var topParticipants = reservations
+                .GroupBy(r => r.UserId)
+                .Select(g => new
+                {
+                    UserId = g.Key,
+                    ReservationsCount = g.Count()
+                })
+                .Join(_context.Users,
+                    grouped => grouped.UserId,
+                    user => user.Id,
+                    (grouped, user) => new DashboardParticipantViewModel
+                    {
+                        UserId = user.Id,
+                        FullName = string.IsNullOrWhiteSpace(user.FullName) ? user.UserName ?? string.Empty : user.FullName,
+                        Email = user.Email ?? string.Empty,
+                        ReservationsCount = grouped.ReservationsCount,
+                        Score = user.Score
+                    })
+                .OrderByDescending(x => x.ReservationsCount)
+                .ThenByDescending(x => x.Score)
+                .Take(5)
+                .ToList();
+
+            var model = new DashboardOrganisateurViewModel
+            {
+                TotalEvents = organizerEvents.Count,
+                TotalReservations = reservations.Count,
+                TotalPlacesRestantes = organizerEvents.Sum(e => e.PlacesDisponible),
+                EventStats = eventStats,
+                TopParticipants = topParticipants,
+                LatestReviews = avis
+            };
+
+            return View(model);
+        }
+    }
+}

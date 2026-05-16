@@ -1,0 +1,91 @@
+﻿using GestionDesEvenements.Data;
+using GestionDesEvenements.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+
+namespace GestionDesEvenements.Controllers
+{
+    [Authorize(Roles = "Utilisateur")]
+    public class FavorisController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+
+        public FavorisController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var favoris = await _context.Set<Favori>()
+                .Include(f => f.Evenement)
+                .Where(f => f.UserId == userId)
+                .OrderByDescending(f => f.DateCreation)
+                .ToListAsync();
+
+            return View(favoris);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Ajouter(int evenementId, string? returnUrl = null)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return Challenge();
+            }
+
+            var evenement = await _context.Events.FirstOrDefaultAsync(e => e.Id == evenementId);
+            if (evenement == null)
+            {
+                TempData["ErrorMessage"] = "L’événement n’existe pas.";
+                return Redirect(returnUrl ?? Url.Action("Index", "Home")!);
+            }
+
+            if (evenement.UserId == userId)
+            {
+                TempData["ErrorMessage"] = "Vous ne pouvez pas ajouter votre propre événement aux favoris.";
+                return Redirect(returnUrl ?? Url.Action("Details", "Evenements", new { id = evenementId })!);
+            }
+
+            var alreadyExists = await _context.Set<Favori>().AnyAsync(f => f.UserId == userId && f.EvenementId == evenementId);
+            if (alreadyExists)
+            {
+                TempData["ErrorMessage"] = "Cet événement est déjà dans vos favoris.";
+                return Redirect(returnUrl ?? Url.Action("Details", "Evenements", new { id = evenementId })!);
+            }
+
+            _context.Add(new Favori
+            {
+                UserId = userId,
+                EvenementId = evenementId
+            });
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Événement ajouté à vos favoris.";
+            return Redirect(returnUrl ?? Url.Action("Index", "Favoris")!);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Retirer(int id)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var favori = await _context.Set<Favori>().FirstOrDefaultAsync(f => f.Id == id && f.UserId == userId);
+            if (favori == null)
+            {
+                TempData["ErrorMessage"] = "Favori introuvable.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            _context.Remove(favori);
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Favori retiré.";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+}

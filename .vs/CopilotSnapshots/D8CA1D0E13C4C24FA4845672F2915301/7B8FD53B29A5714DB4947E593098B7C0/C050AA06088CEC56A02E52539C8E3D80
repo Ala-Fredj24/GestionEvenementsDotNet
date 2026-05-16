@@ -1,0 +1,43 @@
+﻿@model IEnumerable<GestionDesEvenements.Models.Avis>
+
+@{
+    ViewData["Title"] = "Avis";
+}
+
+<div class="section-card">
+    <h1 class="page-title">Avis</h1>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Événement</th>
+                    <th>Utilisateur</th>
+                    <th>Commentaire</th>
+                    <th>Note moyenne</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.Any())
+            {
+                foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.Evenement?.Titre</td>
+                        <td>@(item.User?.UserName ?? item.UserId)</td>
+                        <td>@item.Commentaire</td>
+                        <td>@item.NoteMoyenne</td>
+                        <td>@item.DateCreation.ToString("dd/MM/yyyy")</td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="5" class="empty-state">Aucun avis pour le moment.</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

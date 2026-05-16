@@ -1,0 +1,27 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+
+namespace GestionDesEvenements.Models
+{
+    public class Evenement
+    {
+        public int Id { get; set; }
+        [Required]
+        public string Titre { get; set; }
+        [Required]
+        public string Categorie { get; set; }
+        [Required]
+        public string Description { get; set; }
+        [Required]
+        public DateTime Date { get; set; }
+        [Required]
+        public string Localisation { get; set; }
+        [Range(1, int.MaxValue, ErrorMessage = "Le nombre de places doit être supérieur à 0.")]
+        public int PlacesDisponible { get; set; }
+        public string? UserId { get; set; }
+        //[ForeignKey("UserId")]
+        [ValidateNever]
+        public ApplicationUser? User { get; set; }
+    }
+}

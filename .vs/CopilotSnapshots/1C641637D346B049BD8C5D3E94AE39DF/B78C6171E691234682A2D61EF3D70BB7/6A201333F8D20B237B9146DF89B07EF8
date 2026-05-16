@@ -1,0 +1,165 @@
+﻿@page
+@model GestionDesEvenements.Areas.Admin.Pages.Dashboard.IndexModel
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="page-title mb-1">Administration</h1>
+        <p class="page-subtitle mb-0">Vue d'ensemble des utilisateurs et des rôles.</p>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="section-card text-center">
+            <div class="text-muted small text-uppercase">Utilisateurs</div>
+            <div class="display-6 fw-semibold">@Model.UsersCount</div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="section-card text-center">
+            <div class="text-muted small text-uppercase">Rôles</div>
+            <div class="display-6 fw-semibold">@Model.RolesCount</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="section-card h-100">
+            <h2 class="h5 mb-3">Créer un utilisateur</h2>
+            <form method="post" asp-page-handler="Create">
+                <div asp-validation-summary="All" class="text-danger"></div>
+                <div class="mb-3">
+                    <label asp-for="CreateInput.Email" class="form-label"></label>
+                    <input asp-for="CreateInput.Email" class="form-control" />
+                    <span asp-validation-for="CreateInput.Email" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="CreateInput.Password" class="form-label"></label>
+                    <input asp-for="CreateInput.Password" class="form-control" />
+                    <span asp-validation-for="CreateInput.Password" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="CreateInput.Role" class="form-label"></label>
+                    <select asp-for="CreateInput.Role" class="form-select">
+                        @foreach (var role in Model.Roles)
+                        {
+                            <option value="@role">@role</option>
+                        }
+                    </select>
+                    <span asp-validation-for="CreateInput.Role" class="text-danger"></span>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Créer</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="section-card">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+                <div>
+                    <h2 class="h5 mb-1">Utilisateurs</h2>
+                    <p class="text-muted mb-0">Gérez les accès directement depuis ce tableau.</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Nom</th>
+                            <th>Email</th>
+                            <th>Rôle</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var user in Model.Users)
+                    {
+                        <tr>
+                            <td>@user.UserName</td>
+                            <td>@user.Email</td>
+                            <td>@user.RoleDisplay</td>
+                            <td class="text-end">
+                                <div class="d-flex flex-column gap-2 align-items-end">
+                                    <form method="post" asp-page-handler="Edit" class="w-100" novalidate>
+                                        <input type="hidden" name="EditInput.UserId" value="@user.Id" />
+                                        <div class="row g-2">
+                                            <div class="col-12 col-md-5">
+                                                <input name="EditInput.Email" value="@user.Email" class="form-control form-control-sm" />
+                                            </div>
+                                            <div class="col-12 col-md-4">
+                                                <select name="EditInput.Role" class="form-select form-select-sm">
+                                                    @foreach (var role in Model.Roles)
+                                                    {
+                                                        <option value="@role" selected="@(role == user.PrimaryRole)">@role</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            <div class="col-12 col-md-3 d-grid">
+                                                <button type="submit" class="btn btn-outline-primary btn-sm">Mettre à jour</button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                    <form method="post" asp-page-handler="ResetPassword" class="w-100" novalidate>
+                                        <input type="hidden" name="ResetPasswordInput.UserId" value="@user.Id" />
+                                        <div class="row g-2">
+                                            <div class="col-12 col-md-5">
+                                                <input name="ResetPasswordInput.NewPassword" type="password" class="form-control form-control-sm" placeholder="Nouveau mot de passe" />
+                                            </div>
+                                            <div class="col-12 col-md-4 d-flex align-items-center">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" name="ResetPasswordInput.ConfirmReset" value="true" />
+                                                    <label class="form-check-label">Confirmer</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-12 col-md-3 d-grid">
+                                                <button type="submit" class="btn btn-warning btn-sm">Réinitialiser</button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                    <form method="post" asp-page-handler="Delete" class="w-100" novalidate>
+                                        <input type="hidden" name="DeleteInput.UserId" value="@user.Id" />
+                                        <div class="row g-2">
+                                            <div class="col-12 col-md-7 d-flex align-items-center">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" name="DeleteInput.ConfirmDelete" value="true" />
+                                                    <label class="form-check-label">Confirmer la suppression</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-12 col-md-5 d-grid">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="section-card mt-4">
+            <h2 class="h6 mb-3">Réinitialiser tous les mots de passe</h2>
+            <form method="post" asp-page-handler="ResetAllPasswords">
+                <div asp-validation-summary="All" class="text-danger"></div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-5">
+                        <label asp-for="ResetAllPasswordsInput.NewPassword" class="form-label"></label>
+                        <input asp-for="ResetAllPasswordsInput.NewPassword" class="form-control" />
+                        <span asp-validation-for="ResetAllPasswordsInput.NewPassword" class="text-danger"></span>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <div class="form-check mt-md-4">
+                            <input asp-for="ResetAllPasswordsInput.ConfirmReset" class="form-check-input" />
+                            <label asp-for="ResetAllPasswordsInput.ConfirmReset" class="form-check-label"></label>
+                            <span asp-validation-for="ResetAllPasswordsInput.ConfirmReset" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-2 d-grid">
+                        <button type="submit" class="btn btn-warning">Réinitialiser</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,83 @@
+﻿using GestionDesEvenements.Data;
+using GestionDesEvenements.Models;
+using GestionDesEvenements.Models.ViewModels;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+
+namespace GestionDesEvenements.Controllers
+{
+    [Authorize(Roles = "Utilisateur")]
+    public class RecommandationsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+
+        public RecommandationsController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var favoris = await _context.Set<Favori>()
+                .Include(f => f.Evenement)
+                .Where(f => f.UserId == userId)
+                .ToListAsync();
+
+            var reservations = await _context.Reservations
+                .Include(r => r.Evenement)
+                .Where(r => r.UserId == userId)
+                .ToListAsync();
+
+            var favoriteCategories = favoris
+                .Where(f => f.Evenement != null)
+                .Select(f => f.Evenement!.Categorie)
+                .Concat(reservations.Where(r => r.Evenement != null).Select(r => r.Evenement!.Categorie))
+                .Distinct()
+                .ToList();
+
+            var reservedEventIds = reservations.Select(r => r.EvenementId).ToHashSet();
+            var favoriteEventIds = favoris.Select(f => f.EvenementId).ToHashSet();
+
+            var suggestionsQuery = _context.Events
+                .Where(e => e.Date >= DateTime.Now && e.PlacesDisponible > 0)
+                .Where(e => !reservedEventIds.Contains(e.Id) && !favoriteEventIds.Contains(e.Id));
+
+            if (favoriteCategories.Any())
+            {
+                suggestionsQuery = suggestionsQuery.Where(e => favoriteCategories.Contains(e.Categorie));
+            }
+
+            var suggestions = await suggestionsQuery
+                .OrderBy(e => e.Date)
+                .Take(6)
+                .ToListAsync();
+
+            if (!suggestions.Any())
+            {
+                suggestions = await _context.Events
+                    .Where(e => e.Date >= DateTime.Now && e.PlacesDisponible > 0)
+                    .Where(e => !reservedEventIds.Contains(e.Id) && !favoriteEventIds.Contains(e.Id))
+                    .OrderByDescending(e => e.Prix)
+                    .ThenBy(e => e.Date)
+                    .Take(6)
+                    .ToListAsync();
+            }
+
+            var model = new RecommandationViewModel
+            {
+                HasHistory = favoris.Any() || reservations.Any(),
+                FavoriteCategories = favoriteCategories,
+                Suggestions = suggestions,
+                Subtitle = favoriteCategories.Any()
+                    ? "Suggestions basées sur vos catégories préférées et votre historique."
+                    : "Suggestions générales pour découvrir des événements populaires."
+            };
+
+            return View(model);
+        }
+    }
+}

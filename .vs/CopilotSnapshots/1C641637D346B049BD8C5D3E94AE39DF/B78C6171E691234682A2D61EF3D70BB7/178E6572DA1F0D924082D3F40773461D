@@ -1,0 +1,13 @@
+﻿using GestionDesEvenements.Models;
+
+namespace GestionDesEvenements.Models.ViewModels
+{
+    public class RecommandationViewModel
+    {
+        public string Title { get; set; } = "Recommandations";
+        public string Subtitle { get; set; } = string.Empty;
+        public bool HasHistory { get; set; }
+        public IEnumerable<Evenement> Suggestions { get; set; } = Enumerable.Empty<Evenement>();
+        public IEnumerable<string> FavoriteCategories { get; set; } = Enumerable.Empty<string>();
+    }
+}

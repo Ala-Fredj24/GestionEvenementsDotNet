@@ -1,0 +1,238 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using GestionDesEvenements.Data;
+using GestionDesEvenements.Models;
+using GestionDesEvenements.Models.ViewModels;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+
+namespace GestionDesEvenements.Controllers
+{
+    public class ReservationsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+
+        public ReservationsController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        // GET: Reservations
+        [Authorize]
+        public async Task<IActionResult> Index()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var reservations = await _context.Reservations
+                .Include(r => r.Evenement)
+                .Where(r => r.UserId == userId)
+                .OrderByDescending(r => r.Id)
+                .ToListAsync();
+
+            var viewModel = new ReservationViewModel
+            {
+                Reservations = reservations
+            };
+
+            return View(viewModel);
+        }
+
+        // GET: Reservations/Details/5
+        [Authorize]
+        public async Task<IActionResult> Details(int? id)
+        {
+            if (id == null)
+            {
+                return NotFound();
+            }
+
+            var reservation = await _context.Reservations
+                .Include(r => r.Evenement)
+                .FirstOrDefaultAsync(m => m.Id == id);
+            if (reservation == null)
+            {
+                return NotFound();
+            }
+
+            return View(reservation);
+        }
+
+        // GET: Reservations/Create
+        [Authorize]
+        public IActionResult Create()
+        {
+            var viewModel = new ReservationViewModel
+            {
+                Evenements = _context.Events
+                    .Where(e => e.PlacesDisponible > 0 && e.Date >= DateTime.Now)
+                    .OrderBy(e => e.Date)
+                    .ToList()
+            };
+
+            return View(viewModel);
+        }
+
+        // POST: Reservations/Create
+        // To protect from overposting attacks, enable the specific properties you want to bind to.
+        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize]
+        public async Task<IActionResult> Create(ReservationViewModel viewModel)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return Challenge();
+            }
+
+            var evenement = await _context.Events.FirstOrDefaultAsync(e => e.Id == viewModel.SelectedEvenementId);
+            if (evenement == null)
+            {
+                ModelState.AddModelError(string.Empty, "L'événement sélectionné n'existe pas.");
+            }
+
+            if (evenement != null && viewModel.NbPlaces > evenement.PlacesDisponible)
+            {
+                ModelState.AddModelError(string.Empty, "Il n’y a pas assez de places disponibles.");
+            }
+
+            var hasConflict = await _context.Reservations
+                .Include(r => r.Evenement)
+                .AnyAsync(r => r.UserId == userId && r.Evenement != null && evenement != null && r.Evenement.Date.Date == evenement.Date.Date);
+
+            if (hasConflict)
+            {
+                ModelState.AddModelError(string.Empty, "Vous avez déjà une réservation à cette date.");
+            }
+
+            if (ModelState.IsValid && evenement != null)
+            {
+                var reservation = new Reservation
+                {
+                    EvenementId = evenement.Id,
+                    UserId = userId,
+                    NbPlaces = viewModel.NbPlaces
+                };
+
+                evenement.PlacesDisponible -= viewModel.NbPlaces;
+                _context.Add(reservation);
+                await _context.SaveChangesAsync();
+                return RedirectToAction(nameof(Index));
+            }
+
+            viewModel.Evenements = _context.Events
+                .Where(e => e.PlacesDisponible > 0 && e.Date >= DateTime.Now)
+                .OrderBy(e => e.Date)
+                .ToList();
+
+            return View(viewModel);
+        }
+
+        // GET: Reservations/Edit/5
+        [Authorize]
+        public async Task<IActionResult> Edit(int? id)
+        {
+            if (id == null)
+            {
+                return NotFound();
+            }
+
+            var reservation = await _context.Reservations.FindAsync(id);
+            if (reservation == null)
+            {
+                return NotFound();
+            }
+            ViewData["EvenementId"] = new SelectList(_context.Events, "Id", "Id", reservation.EvenementId);
+            return View(reservation);
+        }
+
+        // POST: Reservations/Edit/5
+        // To protect from overposting attacks, enable the specific properties you want to bind to.
+        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize]
+        public async Task<IActionResult> Edit(int id, [Bind("Id,EvenementId,UserId,NbPlaces")] Reservation reservation)
+        {
+            if (id != reservation.Id)
+            {
+                return NotFound();
+            }
+
+            var existing = await _context.Reservations.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
+            if (existing == null)
+            {
+                return NotFound();
+            }
+
+            reservation.UserId = existing.UserId;
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    _context.Update(reservation);
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    if (!ReservationExists(reservation.Id))
+                    {
+                        return NotFound();
+                    }
+                    else
+                    {
+                        throw;
+                    }
+                }
+                return RedirectToAction(nameof(Index));
+            }
+            ViewData["EvenementId"] = new SelectList(_context.Events, "Id", "Id", reservation.EvenementId);
+            return View(reservation);
+        }
+
+        // GET: Reservations/Delete/5
+        public async Task<IActionResult> Delete(int? id)
+        {
+            if (id == null)
+            {
+                return NotFound();
+            }
+
+            var reservation = await _context.Reservations
+                .Include(r => r.Evenement)
+                .FirstOrDefaultAsync(m => m.Id == id);
+            if (reservation == null)
+            {
+                return NotFound();
+            }
+
+            return View(reservation);
+        }
+
+        // POST: Reservations/Delete/5
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id)
+        {
+            var reservation = await _context.Reservations.FindAsync(id);
+            if (reservation != null)
+            {
+                _context.Reservations.Remove(reservation);
+            }
+
+            await _context.SaveChangesAsync();
+            return RedirectToAction(nameof(Index));
+        }
+
+        private bool ReservationExists(int id)
+        {
+            return _context.Reservations.Any(e => e.Id == id);
+        }
+    }
+}

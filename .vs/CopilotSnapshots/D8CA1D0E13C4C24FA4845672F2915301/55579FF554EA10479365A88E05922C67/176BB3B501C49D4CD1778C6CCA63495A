@@ -1,0 +1,60 @@
+﻿@model GestionDesEvenements.Models.ViewModels.ReservationViewModel
+
+@{
+    ViewData["Title"] = "Réservations";
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="page-title mb-1">Réservations</h1>
+        <p class="page-subtitle mb-0">Liste des réservations enregistrées.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">Créer une réservation</a>
+</div>
+
+<div class="table-responsive section-card p-0 overflow-hidden">
+<table class="table align-middle mb-0">
+    <thead>
+        <tr>
+            <th>
+                Événement
+            </th>
+            <th>
+                Utilisateur
+            </th>
+            <th>
+                Nombre de places
+            </th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+@if (Model.Reservations.Any())
+{
+foreach (var item in Model.Reservations) {
+        <tr>
+            <td>
+                @item.Evenement?.Titre
+            </td>
+            <td>
+                @Html.DisplayFor(modelItem => item.UserId)
+            </td>
+            <td>
+                @Html.DisplayFor(modelItem => item.NbPlaces)
+            </td>
+            <td class="text-nowrap action-links">
+                <a asp-action="Details" asp-route-id="@item.Id">Détails</a>
+                <a asp-action="Delete" asp-route-id="@item.Id" class="text-danger">Supprimer</a>
+            </td>
+        </tr>
+}
+}
+else
+{
+        <tr>
+            <td colspan="4" class="empty-state">Aucune réservation pour le moment.</td>
+        </tr>
+}
+    </tbody>
+</table>
+</div>

@@ -1,0 +1,416 @@
+﻿using System.ComponentModel.DataAnnotations;
+using GestionDesEvenements.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace GestionDesEvenements.Areas.Admin.Pages.Dashboard;
+
+[Authorize(Policy = "AdminEmailOnly")]
+public class IndexModel : PageModel
+{
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<IdentityRole> _roleManager;
+
+    public IndexModel(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+    {
+        _userManager = userManager;
+        _roleManager = roleManager;
+    }
+
+    public int UsersCount { get; set; }
+    public int RolesCount { get; set; }
+    public List<UserSummary> Users { get; set; } = [];
+    public List<string> Roles { get; set; } = [];
+
+    [BindProperty]
+    public CreateInputModel CreateInput { get; set; } = new();
+
+    [BindProperty]
+    public EditInputModel EditInput { get; set; } = new();
+
+    [BindProperty]
+    public ResetPasswordInputModel ResetPasswordInput { get; set; } = new();
+
+    [BindProperty]
+    public ResetAllPasswordsInputModel ResetAllPasswordsInput { get; set; } = new();
+
+    [BindProperty]
+    public DeleteInputModel DeleteInput { get; set; } = new();
+
+    public class UserSummary
+    {
+        public string Id { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string RoleDisplay { get; set; } = "Utilisateur";
+        public string PrimaryRole { get; set; } = "Utilisateur";
+        public bool IsAdmin { get; set; }
+    }
+
+    public class CreateInputModel
+    {
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(100, MinimumLength = 6)]
+        [Display(Name = "Mot de passe")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required]
+        [Display(Name = "Rôle")]
+        public string Role { get; set; } = "Utilisateur";
+    }
+
+    public class EditInputModel
+    {
+        [Required]
+        public string UserId { get; set; } = string.Empty;
+
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        public string Role { get; set; } = "Utilisateur";
+    }
+
+    public class ResetPasswordInputModel
+    {
+        [Required]
+        public string UserId { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(100, MinimumLength = 6)]
+        [Display(Name = "Nouveau mot de passe")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Range(typeof(bool), "true", "true", ErrorMessage = "Veuillez confirmer l'opération.")]
+        [Display(Name = "Je confirme la réinitialisation")]
+        public bool ConfirmReset { get; set; }
+    }
+
+    public class ResetAllPasswordsInputModel
+    {
+        [Required]
+        [StringLength(100, MinimumLength = 6)]
+        [Display(Name = "Nouveau mot de passe")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Range(typeof(bool), "true", "true", ErrorMessage = "Veuillez confirmer l'opération.")]
+        [Display(Name = "Je confirme la réinitialisation pour tous les utilisateurs (hors admin)")]
+        public bool ConfirmReset { get; set; }
+    }
+
+    public class DeleteInputModel
+    {
+        [Required]
+        public string UserId { get; set; } = string.Empty;
+
+        [Range(typeof(bool), "true", "true", ErrorMessage = "Veuillez confirmer la suppression.")]
+        [Display(Name = "Je confirme la suppression")]
+        public bool ConfirmDelete { get; set; }
+    }
+
+    public async Task OnGetAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    public async Task<IActionResult> OnPostCreateAsync()
+    {
+        if (!IsPrimaryAdmin())
+        {
+            return Forbid();
+        }
+
+        await LoadDataAsync();
+        ModelState.Clear();
+        if (!TryValidateModel(CreateInput, nameof(CreateInput)))
+        {
+            return Page();
+        }
+
+        if (await _userManager.FindByEmailAsync(CreateInput.Email) != null)
+        {
+            ModelState.AddModelError(string.Empty, "Cette adresse e-mail est déjà utilisée.");
+            return Page();
+        }
+
+        if (!string.IsNullOrWhiteSpace(CreateInput.Email) && await _userManager.FindByNameAsync(CreateInput.Email) != null)
+        {
+            ModelState.AddModelError(string.Empty, "Ce nom d'utilisateur est déjà utilisé.");
+            return Page();
+        }
+
+        var user = new ApplicationUser
+        {
+            UserName = CreateInput.Email,
+            Email = CreateInput.Email
+        };
+
+        var createResult = await _userManager.CreateAsync(user, CreateInput.Password);
+        if (!createResult.Succeeded)
+        {
+            foreach (var error in createResult.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            return Page();
+        }
+
+        if (!string.IsNullOrWhiteSpace(CreateInput.Role) && await _roleManager.RoleExistsAsync(CreateInput.Role))
+        {
+            if (!string.Equals(CreateInput.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                await _userManager.AddToRoleAsync(user, CreateInput.Role);
+            }
+        }
+
+        TempData["SuccessMessage"] = "Utilisateur créé avec succès.";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostEditAsync()
+    {
+        if (!IsPrimaryAdmin())
+        {
+            return Forbid();
+        }
+
+        await LoadDataAsync();
+        ModelState.Clear();
+        if (!TryValidateModel(EditInput, nameof(EditInput)))
+        {
+            return Page();
+        }
+
+        var user = await _userManager.FindByIdAsync(EditInput.UserId);
+        if (user == null)
+        {
+            TempData["ErrorMessage"] = "Utilisateur introuvable.";
+            return RedirectToPage();
+        }
+
+        if (string.Equals(user.Email, "admin@demo.local", StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["ErrorMessage"] = "L'utilisateur administrateur principal ne peut pas être modifié.";
+            return RedirectToPage();
+        }
+
+        var existingUser = await _userManager.FindByEmailAsync(EditInput.Email);
+        if (existingUser != null && existingUser.Id != user.Id)
+        {
+            ModelState.AddModelError(string.Empty, "Cette adresse e-mail est déjà utilisée.");
+            return Page();
+        }
+
+        user.Email = EditInput.Email;
+        user.UserName = EditInput.Email;
+        user.NormalizedEmail = _userManager.NormalizeEmail(EditInput.Email);
+        user.NormalizedUserName = _userManager.NormalizeName(EditInput.Email);
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            foreach (var error in updateResult.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            return Page();
+        }
+
+        if (!string.IsNullOrWhiteSpace(EditInput.Role) && await _roleManager.RoleExistsAsync(EditInput.Role))
+        {
+            var currentRoles = await _userManager.GetRolesAsync(user);
+            var targetRole = string.Equals(EditInput.Role, "Admin", StringComparison.OrdinalIgnoreCase) ? "Utilisateur" : EditInput.Role;
+
+            if (!currentRoles.Contains(targetRole))
+            {
+                await _userManager.RemoveFromRolesAsync(user, currentRoles);
+                await _userManager.AddToRoleAsync(user, targetRole);
+            }
+        }
+
+        TempData["SuccessMessage"] = "Utilisateur mis à jour avec succès.";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostResetPasswordAsync()
+    {
+        if (!IsPrimaryAdmin())
+        {
+            return Forbid();
+        }
+
+        await LoadDataAsync();
+        ModelState.Clear();
+        if (!TryValidateModel(ResetPasswordInput, nameof(ResetPasswordInput)))
+        {
+            return Page();
+        }
+
+        var user = await _userManager.FindByIdAsync(ResetPasswordInput.UserId);
+        if (user == null)
+        {
+            TempData["ErrorMessage"] = "Utilisateur introuvable.";
+            return RedirectToPage();
+        }
+
+        if (string.Equals(user.Email, "admin@demo.local", StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["ErrorMessage"] = "Impossible de réinitialiser le mot de passe de l'administrateur principal.";
+            return RedirectToPage();
+        }
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await _userManager.ResetPasswordAsync(user, token, ResetPasswordInput.NewPassword);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            return Page();
+        }
+
+        TempData["SuccessMessage"] = "Mot de passe réinitialisé avec succès.";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostResetAllPasswordsAsync()
+    {
+        if (!IsPrimaryAdmin())
+        {
+            return Forbid();
+        }
+
+        await LoadDataAsync();
+        ModelState.Clear();
+        if (!TryValidateModel(ResetAllPasswordsInput, nameof(ResetAllPasswordsInput)))
+        {
+            return Page();
+        }
+
+        var users = _userManager.Users.ToList();
+        var resetCount = 0;
+
+        foreach (var user in users)
+        {
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+            {
+                continue;
+            }
+
+            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var result = await _userManager.ResetPasswordAsync(user, token, ResetAllPasswordsInput.NewPassword);
+            if (result.Succeeded)
+            {
+                resetCount++;
+            }
+            else
+            {
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+
+                return Page();
+            }
+        }
+
+        TempData["SuccessMessage"] = $"{resetCount} utilisateur(s) mis à jour(s).";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostDeleteAsync()
+    {
+        if (!IsPrimaryAdmin())
+        {
+            return Forbid();
+        }
+
+        await LoadDataAsync();
+        ModelState.Clear();
+        if (!TryValidateModel(DeleteInput, nameof(DeleteInput)))
+        {
+            return Page();
+        }
+
+        var user = await _userManager.FindByIdAsync(DeleteInput.UserId);
+        if (user == null)
+        {
+            TempData["ErrorMessage"] = "Utilisateur introuvable.";
+            return RedirectToPage();
+        }
+
+        if (string.Equals(user.Email, "admin@demo.local", StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["ErrorMessage"] = "Impossible de supprimer l'administrateur principal.";
+            return RedirectToPage();
+        }
+
+        if (await _userManager.IsInRoleAsync(user, "Admin"))
+        {
+            TempData["ErrorMessage"] = "Impossible de supprimer un utilisateur administrateur.";
+            return RedirectToPage();
+        }
+
+        var result = await _userManager.DeleteAsync(user);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            return Page();
+        }
+
+        TempData["SuccessMessage"] = "Utilisateur supprimé avec succès.";
+        return RedirectToPage();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        UsersCount = _userManager.Users.Count();
+        RolesCount = _roleManager.Roles.Count();
+        Roles = _roleManager.Roles
+            .Select(r => r.Name!)
+            .Where(r => !string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var users = _userManager.Users.ToList();
+        Users = new List<UserSummary>(users.Count);
+
+        foreach (var user in users)
+        {
+            var roles = await _userManager.GetRolesAsync(user);
+            var roleDisplay = roles.Count == 0 ? "Utilisateur" : string.Join(", ", roles);
+            var primaryRole = roles.Count == 0 ? "Utilisateur" : roles[0];
+            Users.Add(new UserSummary
+            {
+                Id = user.Id,
+                UserName = user.UserName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                RoleDisplay = roleDisplay,
+                PrimaryRole = primaryRole,
+                IsAdmin = roles.Contains("Admin")
+            });
+        }
+    }
+
+    private bool IsPrimaryAdmin()
+    {
+        var email = User?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+        var name = User?.Identity?.Name;
+        return string.Equals(email, "admin@demo.local", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "admin@demo.local", StringComparison.OrdinalIgnoreCase);
+    }
+}

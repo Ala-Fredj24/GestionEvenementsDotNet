@@ -1,0 +1,118 @@
+﻿@model GestionDesEvenements.Models.ViewModels.DashboardOrganisateurViewModel
+
+@{
+    ViewData["Title"] = "Dashboard organisateur";
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="page-title mb-1">Dashboard organisateur</h1>
+        <p class="page-subtitle mb-0">Statistiques globales de vos événements.</p>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="section-card text-center">
+            <div class="text-muted small text-uppercase">Événements</div>
+            <div class="display-6 fw-semibold">@Model.TotalEvents</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="section-card text-center">
+            <div class="text-muted small text-uppercase">Réservations</div>
+            <div class="display-6 fw-semibold">@Model.TotalReservations</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="section-card text-center">
+            <div class="text-muted small text-uppercase">Places restantes</div>
+            <div class="display-6 fw-semibold">@Model.TotalPlacesRestantes</div>
+        </div>
+    </div>
+</div>
+
+<div class="section-card mb-4">
+    <h2 class="h5 mb-3">Statistiques par événement</h2>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Événement</th>
+                    <th>Date</th>
+                    <th>Réservations</th>
+                    <th>Places restantes</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.EventStats)
+            {
+                <tr>
+                    <td>@item.Titre</td>
+                    <td>@item.Date.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@item.ReservationsCount</td>
+                    <td>@item.PlacesRestantes</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="section-card h-100">
+            <h2 class="h5 mb-3">Top 5 participants</h2>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Nom</th>
+                            <th>Réservations</th>
+                            <th>Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @if (Model.TopParticipants.Any())
+                    {
+                        foreach (var participant in Model.TopParticipants)
+                        {
+                            <tr>
+                                <td>@participant.FullName</td>
+                                <td>@participant.ReservationsCount</td>
+                                <td>@participant.Score</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="3" class="empty-state">Aucun participant pour le moment.</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="section-card h-100">
+            <h2 class="h5 mb-3">Derniers avis</h2>
+            @if (Model.LatestReviews.Any())
+            {
+                foreach (var avis in Model.LatestReviews)
+                {
+                    <div class="border-bottom pb-3 mb-3">
+                        <div class="fw-semibold">@avis.Evenement?.Titre</div>
+                        <div class="text-muted small">@avis.DateCreation.ToString("dd/MM/yyyy")</div>
+                        <div class="mt-2">@avis.Commentaire</div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="empty-state">Aucun avis pour le moment.</div>
+            }
+        </div>
+    </div>
+</div>

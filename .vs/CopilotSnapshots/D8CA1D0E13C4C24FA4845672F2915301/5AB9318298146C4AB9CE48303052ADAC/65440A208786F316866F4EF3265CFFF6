@@ -1,0 +1,13 @@
+﻿using GestionDesEvenements.Models;
+
+namespace GestionDesEvenements.Models.ViewModels
+{
+    public class HomeIndexViewModel
+    {
+        public bool IsAuthenticated { get; set; }
+        public bool IsOrganizer { get; set; }
+        public string? DisplayName { get; set; }
+        public string? Email { get; set; }
+        public IEnumerable<Evenement> Events { get; set; } = Enumerable.Empty<Evenement>();
+    }
+}

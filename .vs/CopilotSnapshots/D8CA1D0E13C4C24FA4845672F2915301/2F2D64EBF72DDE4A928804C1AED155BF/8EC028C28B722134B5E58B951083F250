@@ -1,0 +1,40 @@
+﻿@model GestionDesEvenements.Models.ViewModels.ReservationViewModel
+
+@{
+    ViewData["Title"] = "Créer une réservation";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8 col-xl-7">
+        <div class="section-card">
+            <h1 class="page-title">Créer une réservation</h1>
+            <p class="page-subtitle">Choisissez un événement et indiquez le nombre de places.</p>
+            <form asp-action="Create" method="post" class="mt-4">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+                <div class="mb-3">
+                    <label asp-for="SelectedEvenementId" class="form-label">Événement</label>
+                    <select asp-for="SelectedEvenementId" class="form-select">
+                        <option value="">Choisir un événement</option>
+                        @foreach (var evenement in Model.Evenements)
+                        {
+                            <option value="@evenement.Id">@evenement.Titre - @evenement.Date.ToString("dd/MM/yyyy HH:mm")</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="NbPlaces" class="form-label"></label>
+                    <input asp-for="NbPlaces" class="form-control" />
+                    <span asp-validation-for="NbPlaces" class="text-danger small"></span>
+                </div>
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary">Réserver</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Retour</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

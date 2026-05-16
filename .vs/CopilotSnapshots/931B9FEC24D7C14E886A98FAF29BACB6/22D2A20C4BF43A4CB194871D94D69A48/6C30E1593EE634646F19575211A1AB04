@@ -1,0 +1,29 @@
+﻿@page
+@model GestionDesEvenements.Areas.Admin.Pages.Dashboard.IndexModel
+
+<h2>Administration</h2>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Utilisateurs</h5>
+                <p class="card-text">@Model.UsersCount</p>
+                <a class="btn btn-primary" asp-page="/Users/Index">Voir les utilisateurs</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Rôles</h5>
+                <p class="card-text">@Model.RolesCount</p>
+                <a class="btn btn-outline-primary" asp-page="/Users/Create">Créer un utilisateur</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-4">
+    <a class="btn btn-warning" asp-page="/Users/ResetAllPasswords">Réinitialiser tous les mots de passe</a>
+</div>
